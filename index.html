@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="hi-Latn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Panna - Text se PDF</title>
+<meta name="theme-color" content="#1F3FBF">
+<meta name="description" content="Lamba text paste karo, Panna use heading aur paragraph me vyavasthit karke PDF bana deta hai. Offline chalta hai.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+/* Layout: ek hi column phone par (Text / Settings / Preview tabs), laptop par text+settings baayein, preview daayein. */
+:root{
+  --bg:#F2F4F7; --surface:#FFFFFF; --ink:#121A24; --muted:#566275; --line:#D5DCE6;
+  --accent:#1F3FBF; --accent-ink:#FFFFFF; --accent-soft:#E3E8FA; --field:#FFFFFF;
+  --ui:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans Devanagari",sans-serif;
+  --serif:Georgia,"Noto Serif","Noto Serif Devanagari","Times New Roman",serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0E131A; --surface:#151C25; --ink:#E6EBF2; --muted:#97A3B5; --line:#263140;
+    --accent:#8DA2F7; --accent-ink:#0B1020; --accent-soft:#1B2540; --field:#0F151D;
+    color-scheme:dark;
+  }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--ui)}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+.chrome{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:max(10px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 8px max(16px,env(safe-area-inset-left,0px))}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.logo{width:34px;height:34px;border-radius:9px;background:var(--accent);position:relative;flex:none}
+.logo::before{content:"";position:absolute;left:9px;top:7px;width:16px;height:20px;background:var(--accent-ink);border-radius:2px}
+.logo::after{content:"";position:absolute;left:12px;top:12px;width:10px;height:2px;background:var(--accent);box-shadow:0 4px 0 var(--accent),0 8px 0 var(--accent)}
+.brand h1{margin:0;font-size:1.15rem;line-height:1.1;letter-spacing:.01em}
+.brand p{margin:0;font-size:.78rem;color:var(--muted)}
+.stat{font-size:.82rem;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums;min-width:0}
+.stat b{color:var(--ink);font-weight:650}
+.tabs{display:flex;gap:6px;padding:0 max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px))}
+.tabs button{flex:1;min-height:42px;border:1px solid var(--line);background:var(--surface);border-radius:10px;font-weight:600;font-size:.92rem;cursor:pointer}
+.tabs button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+
+.layout{display:grid;gap:14px;padding:14px max(16px,env(safe-area-inset-right,0px)) 110px max(16px,env(safe-area-inset-left,0px))}
+.panel{display:none;min-width:0}
+.panel.on{display:block}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px}
+.card h2{margin:0 0 10px;font-size:1rem}
+.hint{margin:6px 0 0;font-size:.82rem;color:var(--muted)}
+label.lbl{display:block;font-size:.85rem;font-weight:600;margin:0 0 4px}
+.field{margin:0 0 12px;min-width:0}
+input[type=text],input[type=date],select,textarea{width:100%;background:var(--field);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px}
+textarea{min-height:48vh;resize:vertical;line-height:1.55;font-family:var(--ui)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-weight:600;cursor:pointer}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.ghost{background:transparent}
+.btn[disabled]{opacity:.6;cursor:progress}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.range{display:flex;align-items:center;gap:10px}
+.range input{flex:1;min-width:0;accent-color:var(--accent)}
+.range output{min-width:3.2em;text-align:right;font-variant-numeric:tabular-nums;font-size:.9rem;color:var(--muted)}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 2px}
+.chk input{width:20px;height:20px;accent-color:var(--accent);flex:none}
+.chk span{font-size:.95rem}
+.chk small{display:block;color:var(--muted);font-size:.78rem;line-height:1.3}
+.pv-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:0 0 10px}
+.pv-head h2{margin:0;font-size:1rem}
+.pv-head span{font-size:.8rem;color:var(--muted)}
+
+.actionbar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--bg);border-top:1px solid var(--line);
+  padding:10px max(16px,env(safe-area-inset-right,0px)) max(10px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));
+  display:flex;gap:8px;justify-content:center}
+.actionbar .btn{flex:1;max-width:420px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);
+  padding:10px 14px;border-radius:10px;font-size:.9rem;z-index:9;max-width:90vw;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.show{opacity:1}
+
+/* ---- Kagaz (paper) ---- */
+.paper{--fs:12pt;--lh:1.6;--ff:var(--serif);--cover-h:240mm;
+  background-color:#fff;background-image:var(--wm-img,none);color:#171717;font-family:var(--ff);font-size:var(--fs);line-height:var(--lh);
+  padding:22px 18px;border:1px solid var(--line);border-radius:6px;box-shadow:0 8px 28px rgba(0,0,0,.14);
+  overflow-wrap:anywhere;hyphens:none}
+.paper{position:relative}
+.paper .wm{display:none}
+.paper p{margin:0 0 .9em}
+.paper .stanza{break-inside:avoid;margin:0 0 1.15em}
+.paper h2{font-size:1.45em;line-height:1.25;margin:1.6em 0 .55em;break-after:avoid}
+.paper h3{font-size:1.2em;line-height:1.3;margin:1.3em 0 .45em;break-after:avoid}
+.paper h4{font-size:1.02em;line-height:1.35;margin:1.1em 0 .35em;break-after:avoid;font-style:italic}
+.paper h2.pb{break-before:page;margin-top:0}
+.paper .plain{white-space:pre-wrap}
+.paper .empty,.paper .cutnote{color:#666;font-family:var(--ui);font-size:.9rem}
+.cover{display:flex;flex-direction:column;justify-content:center;min-height:55vh;break-after:page;padding:8px 0 28px;border-bottom:1px solid #ddd;margin-bottom:24px}
+.cover .doc-title{font-size:2.3em;line-height:1.15;margin:0 0 .4em;text-wrap:balance}
+.cover .byline{font-size:1.15em;margin:0 0 .3em}
+.cover .meta{font-family:var(--ui);font-size:.8em;color:#666;margin:0}
+.toc{break-after:page;margin-bottom:24px}
+.toc .toc-title{margin:0 0 .8em;font-size:1.45em}
+.toc ol{list-style:none;margin:0;padding:0}
+.toc li{margin:0 0 .35em}
+.toc li.l2{padding-left:1.4em;font-size:.95em}
+.toc a{color:inherit;text-decoration:none}
+
+@media (min-width:960px){
+  .tabs{display:none}
+  .layout{grid-template-columns:minmax(340px,440px) minmax(0,1fr);grid-template-areas:"t p" "s p";align-items:start;max-width:1280px;margin:0 auto}
+  .panel{display:block}
+  .panel-text{grid-area:t}.panel-settings{grid-area:s}.panel-preview{grid-area:p}
+  .paper{padding:36px 40px;max-width:820px;margin:0 auto}
+  textarea{min-height:260px}
+}
+
+@media print{
+  html,body{background:#fff!important;height:auto!important;overflow:visible!important}
+  .chrome,.actionbar,.toast,.panel-text,.panel-settings,.pv-head,.cutnote{display:none!important}
+  .layout,.panel-preview{display:block!important;padding:0!important;margin:0!important;max-width:none!important;border:0!important;background:none!important}
+  .paper{background:none!important;box-shadow:none!important;border:0!important;border-radius:0!important;padding:0!important;margin:0!important;max-width:none!important;width:auto!important}
+  .cover{min-height:0!important;height:var(--cover-h);border:0!important;margin:0!important;padding:0!important}
+  .toc{margin:0!important}
+  .paper .wm{display:block;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-35deg);font-family:system-ui,sans-serif;font-weight:700;font-size:var(--wmfs,80pt);color:#000;opacity:var(--wmo,.12);white-space:nowrap;pointer-events:none;z-index:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .toc a{color:#000}
+}
+</style>
+<style id="pageStyle">@page{size:A4;margin:18mm 16mm 20mm}</style>
+</head>
+<body>
+<div class="chrome">
+  <div class="top">
+    <div class="brand">
+      <span class="logo" aria-hidden="true"></span>
+      <div><h1>Panna</h1><p>Text se PDF</p></div>
+    </div>
+    <div class="stat" id="stat"><b>0</b> shabd</div>
+  </div>
+  <nav class="tabs" id="tabs" aria-label="Hisse">
+    <button type="button" data-tab="text" aria-pressed="true">Text</button>
+    <button type="button" data-tab="settings" aria-pressed="false">Settings</button>
+    <button type="button" data-tab="preview" aria-pressed="false">Preview</button>
+  </nav>
+</div>
+
+<main class="layout">
+  <section class="panel panel-text on" id="p-text">
+    <div class="card">
+      <h2>Apna text</h2>
+      <label class="lbl" for="txt">Yahan paste karo ya file jodo (lakhon shabd chalenge)</label>
+      <textarea id="txt" spellcheck="false" placeholder="Apna poora text yahan paste karo...&#10;&#10;Tip: heading ke liye line ke aage # lagao, ya heading ko BADE AKSHARON me likho, ya line ke aakhir me : lagao."></textarea>
+      <div class="row">
+        <button type="button" class="btn" id="btnFile">File jodo (.txt)</button>
+        <button type="button" class="btn ghost" id="btnClear">Sab mitao</button>
+        <input type="file" id="file" accept=".txt,.md,text/plain" multiple hidden>
+      </div>
+      <p class="hint">Aapka text phone me hi rehta hai, kahin upload nahi hota.</p>
+    </div>
+  </section>
+
+  <section class="panel panel-settings" id="p-settings">
+    <div class="card">
+      <h2>Dastavez</h2>
+      <div class="field"><label class="lbl" for="o_title">Naam (cover par)</label><input type="text" id="o_title" autocomplete="off"></div>
+      <div class="field"><label class="lbl" for="o_author">Lekhak</label><input type="text" id="o_author" autocomplete="off"></div>
+      <div class="field"><label class="lbl" for="o_mode">Vyavastha ka tareeka</label>
+        <select id="o_mode">
+          <option value="auto">Auto: heading pehchano, paragraph banao</option>
+          <option value="lyrics">Geet / Kavita: har line waisi hi rahe</option>
+          <option value="plain">Jaisa hai waisa: sirf PDF banao</option>
+        </select>
+      </div>
+      <div class="grid2">
+        <div class="field"><label class="lbl" for="o_page">Pej size</label>
+          <select id="o_page"><option value="A4">A4</option><option value="A5">A5</option><option value="Letter">Letter</option></select></div>
+        <div class="field"><label class="lbl" for="o_font">Akshar</label>
+          <select id="o_font"><option value="serif">Serif (kitaab jaisa)</option><option value="sans">Sans (saaf)</option></select></div>
+      </div>
+      <div class="field"><label class="lbl" for="o_size">Akshar ka size</label>
+        <div class="range"><input type="range" id="o_size" min="10" max="18" step="0.5"><output id="v_size"></output></div></div>
+      <div class="field"><label class="lbl" for="o_lh">Line ke beech jagah</label>
+        <div class="range"><input type="range" id="o_lh" min="1.2" max="2" step="0.05"><output id="v_lh"></output></div></div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <h2>Watermark aur tareekh</h2>
+      <div class="field"><label class="lbl" for="o_wm">Watermark ka likha hua (khali = nahi)</label>
+        <input type="text" id="o_wm" autocomplete="off" placeholder="jaise: MERA GEET, DRAFT, Gopniya">
+        <p class="hint">Har pej par tirchha, halka dikhega.</p></div>
+      <div class="field"><label class="lbl" for="o_wmo">Watermark kitna gehra</label>
+        <div class="range"><input type="range" id="o_wmo" min="0.04" max="0.3" step="0.01"><output id="v_wmo"></output></div></div>
+      <div class="field"><label class="lbl" for="o_datemode">Cover par tareekh</label>
+        <select id="o_datemode"><option value="today">Aaj ki tareekh</option><option value="custom">Apni tareekh chuno</option><option value="none">Tareekh nahi</option></select></div>
+      <div class="field" id="f_date" hidden><label class="lbl" for="o_date">Tareekh</label><input type="date" id="o_date"></div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <h2>Vikalp</h2>
+      <label class="chk"><input type="checkbox" id="o_cover"><span>Cover pej</span></label>
+      <label class="chk"><input type="checkbox" id="o_toc"><span>Vishay suchi (headings ki list)<small>Kam se kam 2 headings mile to banegi</small></span></label>
+      <label class="chk"><input type="checkbox" id="o_pnum"><span>Pej number<small>Neeche beech me. Chrome me chalta hai</small></span></label>
+      <label class="chk"><input type="checkbox" id="o_breaks"><span>Har bade heading se naya pej</span></label>
+      <label class="chk"><input type="checkbox" id="o_tidy"><span>Faltu khali lines aur space hatao</span></label>
+      <label class="chk"><input type="checkbox" id="o_join"><span>Tooti lines jodo<small>Sirf Auto me. Jab ek paragraph kai lines me toot gaya ho</small></span></label>
+    </div>
+  </section>
+
+  <section class="panel panel-preview" id="p-preview">
+    <div class="pv-head"><h2>Preview</h2><span id="pvNote">Pehle 15,000 shabd dikhte hain</span></div>
+    <article class="paper" id="paper" aria-label="PDF preview"></article>
+  </section>
+</main>
+
+<div class="actionbar">
+  <button type="button" class="btn" id="btnInstall" hidden>App install karo</button>
+  <button type="button" class="btn primary" id="btnPdf">PDF banao</button>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+// ==PURE==
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+
+function countWords(s){
+  var n=0,inw=false;
+  for(var i=0;i<s.length;i++){
+    var c=s.charCodeAt(i);
+    var sp=(c<=32||c===160||c===8203);
+    if(!sp&&!inw){n++;inw=true;}else if(sp){inw=false;}
+  }
+  return n;
+}
+
+function headingOf(line,multi,lyrics){
+  var t=line.trim();
+  if(!t||t.length>90) return null;
+  var m=t.match(/^(#{1,3})\s+(.+)$/);
+  if(m) return {level:m[1].length,text:m[2].trim()};
+  var endsPunct=/[.!?,;]$/.test(t);
+  if(t.length<=60&&!endsPunct&&/^(chapter|adhyay|adhyaay|part|bhag|section|episode|geet|song)\b/i.test(t)) return {level:1,text:t};
+  if(!multi&&t.length<=60&&!endsPunct&&/^\d{1,3}[.)]\s+\S/.test(t)) return {level:2,text:t};
+  if(/:$/.test(t)&&t.split(/\s+/).length<=8) return {level:3,text:t.replace(/:$/,'').trim()};
+  var letters=t.replace(/[^A-Za-z]/g,'');
+  if(letters.length>=3&&letters===letters.toUpperCase()&&t.length<=60&&!endsPunct) return {level:(lyrics&&multi)?3:1,text:t};
+  return null;
+}
+
+function cutPreview(t,max){
+  var re=/\S+/g,n=0,m;
+  while((m=re.exec(t))){
+    if(++n>=max){
+      var end=re.lastIndex,nl=t.indexOf('\n\n',end);
+      if(nl!==-1&&nl-end<3000) end=nl;
+      return {text:t.slice(0,end),cut:end<t.length};
+    }
+  }
+  return {text:t,cut:false};
+}
+
+function fmtDate(o){
+  var mode=o.datemode||'today',dt=null;
+  if(mode==='none') return '';
+  if(mode==='custom'){
+    var m=String(o.date||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if(!m) return '';
+    dt=new Date(+m[1],+m[2]-1,+m[3]);
+  }else dt=new Date();
+  return dt.toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric'});
+}
+
+function build(text,o,totalWords){
+  var raw=text.replace(/\r\n?/g,'\n');
+  var words=(typeof totalWords==='number')?totalWords:countWords(raw);
+  var parts=[],toc=[],hid=0;
+  if(o.cover){
+    var d=fmtDate(o);
+    parts.push('<section class="cover"><h1 class="doc-title">'+esc((o.title||'').trim()||'Bina Naam')+'</h1>'+
+      ((o.author||'').trim()?'<p class="byline">'+esc(o.author.trim())+'</p>':'')+
+      '<p class="meta">'+words.toLocaleString('en-IN')+' shabd'+(d?' &middot; '+esc(d):'')+'</p></section>');
+  }
+  var body=[];
+  if(o.mode==='plain'){
+    var p=o.tidy?raw.replace(/ /g,' ').replace(/[ \t]+$/gm,'').replace(/\n{3,}/g,'\n\n').trim():raw;
+    body.push('<div class="plain">'+esc(p)+'</div>');
+  }else{
+    var t=raw;
+    if(o.tidy) t=t.replace(/ /g,' ').replace(/\t/g,'    ').replace(/[ ]+$/gm,'').replace(/\n[ ]*\n(?:[ ]*\n)+/g,'\n\n').trim();
+    var blocks=t.split(/\n[ \t]*\n/),para=[];
+    var flush=function(){
+      if(!para.length) return;
+      var lines=para; para=[];
+      if(o.mode==='auto'&&o.join){ body.push('<p>'+esc(lines.join(' '))+'</p>'); }
+      else if(lines.length===1){ body.push('<p>'+esc(lines[0])+'</p>'); }
+      else{ body.push('<p class="stanza">'+lines.map(esc).join('<br>')+'</p>'); }
+    };
+    for(var b=0;b<blocks.length;b++){
+      var blk=blocks[b]; if(!blk.trim()) continue;
+      var lines2=blk.split('\n'),multi=lines2.length>1;
+      for(var i=0;i<lines2.length;i++){
+        var line=lines2[i].trim(); if(!line) continue;
+        var h=headingOf(line,multi,o.mode==='lyrics');
+        if(h){
+          flush(); hid++;
+          var lv=Math.min(h.level,3),id='h'+hid;
+          body.push('<h'+(lv+1)+' id="'+id+'"'+((lv===1&&o.breaks)?' class="pb"':'')+'>'+esc(h.text)+'</h'+(lv+1)+'>');
+          if(lv<=2) toc.push({id:id,level:lv,text:h.text});
+        }else para.push(line);
+      }
+      flush();
+    }
+  }
+  if(o.toc&&toc.length>=2){
+    parts.push('<section class="toc"><h2 class="toc-title">Vishay Suchi</h2><ol>'+
+      toc.map(function(e){return '<li class="l'+e.level+'"><a href="#'+e.id+'">'+esc(e.text)+'</a></li>';}).join('')+'</ol></section>');
+  }
+  parts.push(body.join(''));
+  if((o.wm||'').trim()) parts.unshift('<div class="wm" aria-hidden="true">'+esc(o.wm.trim())+'</div>');
+  return {html:parts.join(''),words:words,headings:toc.length};
+}
+// ==END PURE==
+
+(function(){
+  'use strict';
+  var $=function(id){return document.getElementById(id);};
+  var txt=$('txt'),paper=$('paper'),pageStyle=$('pageStyle');
+  var PREVIEW_WORDS=15000;
+  var DEFAULTS={title:'',author:'',mode:'auto',page:'A4',font:'serif',size:12,lh:1.6,wm:'',wmo:0.12,datemode:'today',date:'',cover:true,toc:true,pnum:true,breaks:false,tidy:true,join:false};
+  var TEXT_IDS=['title','author','mode','page','font','wm','datemode','date'],NUM_IDS=['size','lh','wmo'],BOOL_IDS=['cover','toc','pnum','breaks','tidy','join'];
+  var lastWords=0;
+
+  function lsGet(k){try{return localStorage.getItem(k);}catch(e){return null;}}
+  function lsSet(k,v){try{localStorage.setItem(k,v);}catch(e){}}
+
+  function getOpts(){
+    var o={};
+    TEXT_IDS.forEach(function(k){o[k]=$('o_'+k).value;});
+    NUM_IDS.forEach(function(k){o[k]=parseFloat($('o_'+k).value);});
+    BOOL_IDS.forEach(function(k){o[k]=$('o_'+k).checked;});
+    return o;
+  }
+  function setOpts(o){
+    TEXT_IDS.forEach(function(k){$('o_'+k).value=o[k];});
+    NUM_IDS.forEach(function(k){$('o_'+k).value=o[k];});
+    BOOL_IDS.forEach(function(k){$('o_'+k).checked=!!o[k];});
+    showValues();
+  }
+  function showValues(){
+    $('v_size').textContent=$('o_size').value+' pt';
+    $('v_lh').textContent=parseFloat($('o_lh').value).toFixed(2);
+    $('v_wmo').textContent=Math.round(parseFloat($('o_wmo').value)*100)+'%';
+    $('f_date').hidden=($('o_datemode').value!=='custom');
+  }
+
+  var FONTS={
+    serif:'Georgia,"Noto Serif","Noto Serif Devanagari","Times New Roman",serif',
+    sans:'system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans Devanagari",Arial,sans-serif'
+  };
+  var PAGES={A4:{css:'A4',h:297},A5:{css:'A5',h:210},Letter:{css:'letter',h:279.4}};
+  function applyLayout(o){
+    paper.style.setProperty('--ff',FONTS[o.font]||FONTS.serif);
+    paper.style.setProperty('--fs',o.size+'pt');
+    paper.style.setProperty('--lh',String(o.lh));
+    var pg=PAGES[o.page]||PAGES.A4;
+    paper.style.setProperty('--cover-h',(pg.h-42)+'mm');
+    var wm=(o.wm||'').trim(),n=Math.max(wm.length,1);
+    paper.style.setProperty('--wmo',String(o.wmo));
+    paper.style.setProperty('--wmfs',Math.max(28,Math.min(110,640/(n*0.62)))+'pt');
+    if(wm){
+      var fs=Math.max(14,Math.min(44,290/(n*0.62)));
+      var svg='<svg xmlns="http://www.w3.org/2000/svg" width="340" height="340"><text x="170" y="170" text-anchor="middle" dominant-baseline="middle" transform="rotate(-35 170 170)" font-family="sans-serif" font-weight="700" font-size="'+fs+'" fill="#000" fill-opacity="'+o.wmo+'">'+esc(wm)+'</text></svg>';
+      paper.style.setProperty('--wm-img','url("data:image/svg+xml,'+encodeURIComponent(svg)+'")');
+    }else paper.style.removeProperty('--wm-img');
+    pageStyle.textContent='@page{size:'+pg.css+';margin:18mm 16mm 20mm;'+
+      (o.pnum?'@bottom-center{content:counter(page);font:9pt system-ui,sans-serif;color:#666}':'')+'}';
+  }
+
+  var toastTimer;
+  function toast(msg){
+    var t=$('toast');t.textContent=msg;t.classList.add('show');
+    clearTimeout(toastTimer);toastTimer=setTimeout(function(){t.classList.remove('show');},2600);
+  }
+  function tick(){return new Promise(function(r){requestAnimationFrame(function(){setTimeout(r,30);});});}
+
+  function updateStat(){
+    lastWords=countWords(txt.value);
+    var o=getOpts();
+    var perPage=420*Math.pow(12/o.size,2)*(1.6/o.lh)*(o.page==='A5'?0.5:1);
+    var pages=lastWords?Math.max(1,Math.round(lastWords/perPage)):0;
+    $('stat').innerHTML='<b>'+lastWords.toLocaleString('en-IN')+'</b> shabd'+(pages?' &middot; ~'+pages.toLocaleString('en-IN')+' pej':'');
+  }
+
+  function renderPreview(){
+    var o=getOpts();applyLayout(o);
+    var t=txt.value;
+    if(!t.trim()){
+      paper.innerHTML='<p class="empty">Abhi koi text nahi hai. Text tab me paste karo, phir yahan preview dikhega.</p>';
+      return;
+    }
+    var c=cutPreview(t,PREVIEW_WORDS);
+    var r=build(c.text,o,lastWords||countWords(t));
+    paper.innerHTML=r.html+(c.cut?'<p class="cutnote">Preview yahin tak hai. PDF me poora text aayega.</p>':'');
+    $('pvNote').textContent=c.cut?'Pehle '+PREVIEW_WORDS.toLocaleString('en-IN')+' shabd dikhte hain':(r.headings?r.headings+' headings mile':'Poora text dikh raha hai');
+  }
+  function previewVisible(){return paper.offsetParent!==null;}
+
+  var t1,t2,t3;
+  function onText(){
+    clearTimeout(t1);t1=setTimeout(function(){updateStat();if(previewVisible())renderPreview();},300);
+    clearTimeout(t2);t2=setTimeout(function(){lsSet('panna.v1.text',txt.value);},900);
+  }
+  function onOpts(){
+    showValues();updateStat();
+    clearTimeout(t3);t3=setTimeout(function(){lsSet('panna.v1.opts',JSON.stringify(getOpts()));if(previewVisible())renderPreview();},250);
+  }
+
+  function showTab(name){
+    ['text','settings','preview'].forEach(function(k){$('p-'+k).classList.toggle('on',k===name);});
+    document.querySelectorAll('#tabs button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.tab===name));});
+    if(name==='preview')renderPreview();
+    window.scrollTo(0,0);
+  }
+
+  document.querySelectorAll('#tabs button').forEach(function(b){b.addEventListener('click',function(){showTab(b.dataset.tab);});});
+  txt.addEventListener('input',onText);
+  TEXT_IDS.concat(NUM_IDS,BOOL_IDS).forEach(function(k){
+    var el=$('o_'+k);el.addEventListener('input',onOpts);el.addEventListener('change',onOpts);
+  });
+
+  $('btnFile').addEventListener('click',function(){$('file').click();});
+  $('file').addEventListener('change',function(e){
+    var files=Array.prototype.slice.call(e.target.files||[]);
+    if(!files.length)return;
+    Promise.all(files.map(function(f){return f.text();})).then(function(arr){
+      var joined=arr.join('\n\n');
+      txt.value=txt.value.trim()?txt.value.replace(/\s+$/,'')+'\n\n'+joined:joined;
+      e.target.value='';
+      onText();updateStat();
+      toast(files.length+' file jud gayi');
+    }).catch(function(){toast('File padh nahi paaye');});
+  });
+
+  var clearArmed=false,clearTimer;
+  $('btnClear').addEventListener('click',function(){
+    var b=$('btnClear');
+    if(!clearArmed){
+      clearArmed=true;b.textContent='Pakka mitao?';
+      clearTimer=setTimeout(function(){clearArmed=false;b.textContent='Sab mitao';},3500);
+      return;
+    }
+    clearTimeout(clearTimer);clearArmed=false;b.textContent='Sab mitao';
+    txt.value='';lsSet('panna.v1.text','');updateStat();renderPreview();toast('Text mita diya');
+  });
+
+  $('btnPdf').addEventListener('click',function(){
+    var t=txt.value;
+    if(!t.trim()){toast('Pehle text daalo');showTab('text');txt.focus();return;}
+    var btn=$('btnPdf'),old=btn.textContent;
+    btn.disabled=true;btn.textContent='Taiyar ho raha hai...';
+    tick().then(function(){
+      var o=getOpts();applyLayout(o);
+      paper.innerHTML=build(t,o,lastWords||countWords(t)).html;
+      return tick();
+    }).then(function(){
+      toast('Print window me "PDF ke roop me save" chuno');
+      window.print();
+    }).catch(function(){
+      toast('PDF banane me dikkat aayi');
+    }).then(function(){
+      btn.disabled=false;btn.textContent=old;
+      renderPreview();
+    });
+  });
+  window.addEventListener('afterprint',function(){renderPreview();});
+
+  var deferred=null;
+  window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferred=e;$('btnInstall').hidden=false;});
+  $('btnInstall').addEventListener('click',function(){
+    if(!deferred)return;
+    deferred.prompt();deferred.userChoice.then(function(){deferred=null;$('btnInstall').hidden=true;});
+  });
+  window.addEventListener('appinstalled',function(){$('btnInstall').hidden=true;toast('App install ho gaya');});
+
+  if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
+    navigator.serviceWorker.register('sw.js').catch(function(){});
+  }
+
+  var saved=null;
+  try{saved=JSON.parse(lsGet('panna.v1.opts')||'null');}catch(e){}
+  var opts={};for(var k in DEFAULTS)opts[k]=(saved&&saved[k]!==undefined)?saved[k]:DEFAULTS[k];
+  setOpts(opts);
+  txt.value=lsGet('panna.v1.text')||'';
+  updateStat();
+  if(previewVisible())renderPreview();
+})();
+</script>
+</body>
+</html>
