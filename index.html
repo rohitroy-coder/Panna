@@ -55,7 +55,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 label.lbl{display:block;font-size:.85rem;font-weight:600;margin:0 0 4px}
 .field{margin:0 0 12px;min-width:0}
 input[type=text],input[type=date],input[type=number],select,textarea{width:100%;background:var(--field);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px}
-textarea{min-height:48vh;resize:vertical;line-height:1.55;font-family:var(--ui)}
+textarea{min-height:34vh;resize:vertical;line-height:1.55;font-family:var(--ui)}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-weight:600;cursor:pointer}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
@@ -77,6 +77,9 @@ textarea{min-height:48vh;resize:vertical;line-height:1.55;font-family:var(--ui)}
 .fb.sw{min-width:32px;width:32px;min-height:32px;height:32px;padding:0;border-radius:50%;border:2px solid var(--line)}
 .fmtbar select{width:auto;min-height:44px;padding:0 8px}
 .fmtbar input[type=color],.field input[type=color]{width:56px;height:44px;padding:2px;border:1px solid var(--line);border-radius:10px;background:var(--field)}
+.live{margin:0 0 10px;border:1px dashed var(--line);border-radius:10px;padding:10px 12px;background:var(--field)}
+.live .live-h{display:block;font-size:.75rem;color:var(--muted);margin-bottom:6px}
+#liveBody{font-family:var(--serif);line-height:1.5;overflow-wrap:anywhere;min-height:1.5em}
 .fmtbar .sep{width:1px;align-self:stretch;background:var(--line)}
 
 .actionbar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--bg);border-top:1px solid var(--line);
@@ -184,6 +187,7 @@ textarea{min-height:48vh;resize:vertical;line-height:1.55;font-family:var(--ui)}
         <button type="button" class="fb" data-fmt="x" aria-label="Chuni hui sajaavat hatao">Saaf</button>
         <button type="button" class="fb" data-fmt="sep" aria-label="Nayi kavita ki line daalo">+ Nayi kavita</button>
       </div>
+      <div class="live" id="live"><span class="live-h">Seedha namuna (jahan cursor hai, wo hissa sajaavat ke saath)</span><div id="liveBody"></div></div>
       <textarea id="txt" spellcheck="false" placeholder="Apna poora text yahan paste karo...&#10;&#10;Tip: heading ke liye line ke aage # lagao, ya heading ko BADE AKSHARON me likho, ya line ke aakhir me : lagao."></textarea>
       <div class="row">
         <button type="button" class="btn" id="btnFile">File jodo (.txt)</button>
@@ -563,6 +567,7 @@ function build(text,o,totalWords){
 
   var t1,t2,t3;
   function onText(){
+    liveUpdate();
     clearTimeout(t1);t1=setTimeout(function(){updateStat();if(previewVisible())renderPreview();},300);
     clearTimeout(t2);t2=setTimeout(function(){lsSet('panna.v1.text',txt.value);},900);
   }
@@ -580,6 +585,21 @@ function build(text,o,totalWords){
 
   document.querySelectorAll('#tabs button').forEach(function(b){b.addEventListener('click',function(){showTab(b.dataset.tab);});});
   txt.addEventListener('input',onText);
+  var liveRaf=0;
+  function liveUpdate(){
+    cancelAnimationFrame(liveRaf);
+    liveRaf=requestAnimationFrame(function(){
+      var v=txt.value,pos=txt.selectionStart||0;
+      var a=v.lastIndexOf('\n\n',Math.max(0,pos-1));a=a<0?0:a+2;
+      var b=v.indexOf('\n\n',pos);if(b<0)b=v.length;
+      if(b-a>3000){a=Math.max(a,pos-1500);b=Math.min(b,pos+1500);}
+      var useF=$('o_fmt').checked;
+      var html=v.slice(a,b).split('\n').map(function(L){var e=esc(L);return useF?fmt(e):e;}).join('<br>');
+      $('liveBody').innerHTML=html.trim()?html:'<span style="color:var(--muted)">Yahan text likho...</span>';
+    });
+  }
+  ['keyup','click','focus'].forEach(function(ev){txt.addEventListener(ev,liveUpdate);});
+  document.addEventListener('selectionchange',function(){if(document.activeElement===txt)liveUpdate();});
 
   function wrapSel(open,close){
     var s=txt.selectionStart,e=txt.selectionEnd,v=txt.value;
@@ -690,6 +710,7 @@ function build(text,o,totalWords){
   txt.value=lsGet('panna.v1.text')||'';
   updateStat();
   if(previewVisible())renderPreview();
+  liveUpdate();
 })();
 </script>
 </body>
